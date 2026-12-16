@@ -54,7 +54,7 @@ These tools accept a video ID or an HTTPS YouTube watch, share, Shorts, live, or
 
 ### How citations are grounded
 
-- **Timestamps come from the transcript, not the model.** Every `startMs`, `durationMs`, and `&t=` link is computed by the server from YouTube caption timings or Whisper offsets. When a cue longer than 600 characters is split, its timing is divided across the parts by text length.
+- **Timestamps come from the transcript, not the model.** Every `startMs`, `durationMs`, and `&t=` link is computed by the server from YouTube caption timings or Whisper offsets. A cue longer than 600 characters is split into parts to keep responses small; every part keeps that cue's original start and duration, because the transcript has no finer timing. Citations are therefore as precise as the source cue, never interpolated.
 - **Raw text ships with every citation.** Evidence excerpts and quote checks return the joined `text` plus a `segments` array containing each source segment verbatim with its own timing and deep link, so a client or reader can check the citation.
 - **Quotes are checked, not trusted.** `verify_quote` compares the words (ignoring case, punctuation, and line breaks) across segment boundaries. It returns `verified`, `timestamp_mismatch` (the words exist but not within `tolerance_seconds` of the claimed time, default 5), or `not_found` with the closest passages. Clients should not present a quote that is not verified.
 - **Long talks.** Search runs over the whole transcript. Excerpts are windows of up to 8 consecutive segments within 30 seconds, so a passage split across caption cues is still found as one excerpt. Pagination is lossless; use `start_seconds` to read the context around any citation.

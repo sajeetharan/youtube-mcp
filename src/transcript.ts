@@ -35,16 +35,9 @@ export function normalizeCues(cues: Cue[]) {
   return cues.flatMap(cue => {
     const text = cue.text.replace(/\s+/gu, ' ').trim();
     const parts = (text.match(/.{1,600}(?=\s|$)|.{1,600}/gu) ?? []).map(part => part.trim()).filter(Boolean);
-    if (parts.length <= 1) return parts.map(part => ({ ...cue, text: part }));
-    // Long cues are split for paging; spread the original timing across parts by text length.
-    const total = parts.reduce((sum, part) => sum + part.length, 0);
-    let offset = 0;
-    return parts.map(part => {
-      const startMs = cue.startMs + Math.round(cue.durationMs * offset / total);
-      offset += part.length;
-      const endMs = cue.startMs + Math.round(cue.durationMs * offset / total);
-      return { text: part, startMs, durationMs: endMs - startMs };
-    });
+    // Long cues are split only to bound response size. Every part keeps the source cue's exact
+    // boundaries; the transcript has no finer timing, so none is invented.
+    return parts.map(part => ({ ...cue, text: part }));
   }).sort((a, b) => a.startMs - b.startMs);
 }
 

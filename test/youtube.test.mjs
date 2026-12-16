@@ -248,12 +248,12 @@ test('local transcription uses the configured audio folder, returns real offsets
   await assert.rejects(access(json), { code: 'ENOENT' });
 });
 
-test('large cues are split without breaking Unicode or losing text, with interpolated timing', () => {
+test('large cues are split without breaking Unicode or losing text, keeping source cue timing', () => {
   const text = '🎵'.repeat(601);
-  const chunks = normalizeCues([{ text, startMs: 0, durationMs: 601_000 }]);
-  assert.deepEqual(chunks.map(item => [...item.text].length), [600, 1]);
-  assert.equal(chunks.map(item => item.text).join(''), text);
-  assert.deepEqual(chunks.map(item => [item.startMs, item.durationMs]), [[0, 600_000], [600_000, 1000]]);
+  const chunks = normalizeCues([{ text, startMs: 5000, durationMs: 601_000 }, { text: 'next', startMs: 606_000, durationMs: 500 }]);
+  assert.deepEqual(chunks.map(item => [...item.text].length), [600, 1, 4]);
+  assert.equal(chunks.slice(0, 2).map(item => item.text).join(''), text);
+  assert.deepEqual(chunks.map(item => [item.startMs, item.durationMs]), [[5000, 601_000], [5000, 601_000], [606_000, 500]]);
 });
 
 test('quotes are verified against transcript text across segment boundaries', async t => {

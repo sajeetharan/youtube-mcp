@@ -17,6 +17,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "npm run build && node --test",
+    "prepare": "npm run build",
     "prepublishOnly": "npm test"
   },
   "dependencies": {

@@ -46,7 +46,7 @@ In under two minutes, an engineer adds this server to VS Code. She then asks her
 | `get_available_languages` | Caption language tags and uploaded or automatic track types. YouTube may also advertise machine-translated tracks. |
 | `get_transcript` | A page of plain text. |
 | `get_timed_transcript` | A page of segments with millisecond offsets, durations, and timestamp links. Pass `start_seconds` to jump to a moment. |
-| `get_answer_evidence` | Ranked keyword excerpts with timestamp links and the verbatim source segments. The MCP client writes the answer; captions do not describe visual details. |
+| `get_answer_evidence` | Ranked keyword excerpts with timestamp links and the normalized transcript segments. The MCP client writes the answer; captions do not describe visual details. |
 | `verify_quote` | Whether a quote appears in the transcript (and near a claimed time), with the matching segments and link. |
 | `generate_transcript` | The first page of a timestamped transcript from authorized local audio. |
 
@@ -54,10 +54,10 @@ These tools accept a video ID or an HTTPS YouTube watch, share, Shorts, live, or
 
 ### How citations are grounded
 
-- **Timestamps come from the transcript, not the model.** Every `startMs`, `durationMs`, and `&t=` link is computed by the server from YouTube caption timings or Whisper offsets. A cue longer than 600 characters is split into parts to keep responses small; every part keeps that cue's original start and duration, because the transcript has no finer timing. Citations are therefore as precise as the source cue, never interpolated.
-- **Raw text ships with every citation.** Evidence excerpts and quote checks return the joined `text` plus a `segments` array containing each source segment verbatim with its own timing and deep link, so a client or reader can check the citation.
+- **Timestamps come from the transcript, not the model.** Segment timing comes from YouTube captions or Whisper offsets. Cues longer than 600 characters are split to limit response size, but each part keeps the original cue's start and duration. An excerpt's link points to its first cue's start rounded down to a whole second, not necessarily to the exact word being quoted.
+- **Transcript text ships with each excerpt.** Evidence excerpts and quote matches include the joined `text` and a `segments` array with the underlying transcript text, timings, and per-segment deep links. The server collapses whitespace and splits long cues, so this is not the raw caption payload.
 - **Quotes are checked, not trusted.** `verify_quote` compares the words (ignoring case, punctuation, and line breaks) across segment boundaries. It returns `verified`, `timestamp_mismatch` (the words exist but not within `tolerance_seconds` of the claimed time, default 5), or `not_found` with the closest passages. Clients should not present a quote that is not verified.
-- **Long talks.** Search runs over the whole transcript. Excerpts are windows of up to 8 consecutive segments within 30 seconds, so a passage split across caption cues is still found as one excerpt. Pagination is lossless; use `start_seconds` to read the context around any citation.
+- **Long talks.** Keyword search runs over the whole transcript and considers overlapping windows of up to 8 consecutive segments. It stops extending a window when the next segment would end more than 30 seconds after the window starts; a single segment can still be longer. Keyword ranking can miss a passage. Use `verify_quote` to check a specific quote across segment boundaries, or `start_seconds` to read the context around a citation.
 - **Caption provenance.** Each result reports `source`: `manual` (uploaded captions), `automatic` (YouTube speech recognition, so wording can be wrong), or `local` (your Whisper run). Videos without captions return `NO_CAPTIONS`. The server never downloads audio; to transcribe such a video, supply an authorized WAV and use `generate_transcript`.
 
 ## Optional: discover videos, channels, and playlists

@@ -36,7 +36,8 @@ test('production stdio advertises tools and reports invalid input or unavailable
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
     'generate_transcript', 'get_answer_evidence', 'get_available_languages', 'get_channel_info', 'get_playlist_info',
-    'get_timed_transcript', 'get_transcript', 'get_video_info', 'list_channel_videos', 'list_playlist_videos', 'search_videos'
+    'get_timed_transcript', 'get_transcript', 'get_video_info', 'list_channel_videos', 'list_playlist_videos', 'search_videos',
+    'verify_quote'
   ]);
   assert.ok(tools.every(tool => tool.inputSchema && tool.outputSchema));
   for (const [name, args, message] of [
@@ -247,9 +248,47 @@ test('local transcription uses the configured audio folder, returns real offsets
   await assert.rejects(access(json), { code: 'ENOENT' });
 });
 
-test('large cues are split without breaking Unicode or losing text', () => {
+test('large cues are split without breaking Unicode or losing text, with interpolated timing', () => {
   const text = '🎵'.repeat(601);
-  const chunks = normalizeCues([cue(text, 0)]);
+  const chunks = normalizeCues([{ text, startMs: 0, durationMs: 601_000 }]);
   assert.deepEqual(chunks.map(item => [...item.text].length), [600, 1]);
   assert.equal(chunks.map(item => item.text).join(''), text);
+  assert.deepEqual(chunks.map(item => [item.startMs, item.durationMs]), [[0, 600_000], [600_000, 1000]]);
+});
+
+test('quotes are verified against transcript text across segment boundaries', async t => {
+  const cues = [
+    cue('Welcome back to the talk.', 10_000),
+    cue('The biggest lesson we learned was', 730_000),
+    cue('to ship the smallest useful thing first.', 731_000),
+    cue('Questions are next.', 1_900_000)
+  ];
+  const server = createServer({ transcript: async () => ({ language: 'en', source: 'automatic', cues }) });
+  const client = clientFor();
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  t.after(async () => {
+    await client.close();
+    await server.close();
+  });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  const call = async (name, args) => (await client.callTool({ name, arguments: { url: id, ...args } })).structuredContent;
+  const quote = 'Lesson we learned was: to SHIP the smallest useful thing';
+
+  const verified = await call('verify_quote', { quote, timestamp: '12:10' });
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.source, 'automatic');
+  assert.equal(verified.matches[0].citation, `${watch}&t=730s`);
+  assert.deepEqual(verified.matches[0].segments.map(item => item.text), [cues[1].text, cues[2].text]);
+  assert.equal((await call('verify_quote', { quote, timestamp: 1900 })).status, 'timestamp_mismatch');
+  const fabricated = await call('verify_quote', { quote: 'ship the biggest thing first' });
+  assert.equal(fabricated.status, 'not_found');
+  assert.equal(fabricated.verified, false);
+  assert.equal(fabricated.matches.length, 0);
+  assert.equal(fabricated.closest[0].startMs, 730_000);
+
+  const evidence = await call('get_answer_evidence', { question: 'biggest lesson ship smallest', limit: 1 });
+  assert.equal(evidence.matches[0].text, `${cues[1].text} ${cues[2].text}`);
+  assert.equal(evidence.matches[0].durationMs, 1900);
+  assert.equal((await call('get_timed_transcript', { start_seconds: 730.5, page_size: 1 })).segments[0].startMs, 730_000);
 });

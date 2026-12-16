@@ -34,7 +34,17 @@ export function watchUrl(id: string) {
 export function normalizeCues(cues: Cue[]) {
   return cues.flatMap(cue => {
     const text = cue.text.replace(/\s+/gu, ' ').trim();
-    return (text.match(/.{1,600}/gu) ?? []).map(part => ({ ...cue, text: part }));
+    const parts = (text.match(/.{1,600}(?=\s|$)|.{1,600}/gu) ?? []).map(part => part.trim()).filter(Boolean);
+    if (parts.length <= 1) return parts.map(part => ({ ...cue, text: part }));
+    // Long cues are split for paging; spread the original timing across parts by text length.
+    const total = parts.reduce((sum, part) => sum + part.length, 0);
+    let offset = 0;
+    return parts.map(part => {
+      const startMs = cue.startMs + Math.round(cue.durationMs * offset / total);
+      offset += part.length;
+      const endMs = cue.startMs + Math.round(cue.durationMs * offset / total);
+      return { text: part, startMs, durationMs: endMs - startMs };
+    });
   }).sort((a, b) => a.startMs - b.startMs);
 }
 
@@ -62,16 +72,102 @@ function words(text: string) {
     .map(token => token.segment);
 }
 
+const windowMs = 30_000;
+const windowCues = 8;
+
+function endOf(cue: Cue) {
+  return cue.startMs + cue.durationMs;
+}
+
+function excerpt(id: string, cues: Cue[], first: number, last: number) {
+  const segments = cues.slice(first, last + 1);
+  const start = segments[0]!.startMs;
+  const end = Math.max(...segments.map(endOf));
+  return {
+    text: segments.map(cue => cue.text).join(' '),
+    startMs: start,
+    durationMs: end - start,
+    citation: cite(id, segments[0]!).citation,
+    segments: segments.map(cue => cite(id, cue))
+  };
+}
+
+// Windows of consecutive cues (max 30s / 8 cues) starting at every cue, so a passage split across
+// cue boundaries is scored as one excerpt. Each window that adds a new query term is a candidate.
+function rankWindows(cues: Cue[], query: Set<string>, limit: number) {
+  if (query.size === 0) return [];
+  const terms = cues.map(cue => new Set(words(cue.text)));
+  const candidates: { first: number; last: number; score: number; duration: number }[] = [];
+  for (let first = 0; first < cues.length; first++) {
+    const seen = new Set<string>();
+    for (let last = first; last < cues.length && last - first < windowCues; last++) {
+      if (last > first && endOf(cues[last]!) - cues[first]!.startMs > windowMs) break;
+      const before = seen.size;
+      for (const term of terms[last]!) if (query.has(term)) seen.add(term);
+      if (seen.size > before) {
+        candidates.push({ first, last, score: seen.size, duration: endOf(cues[last]!) - cues[first]!.startMs });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.duration - b.duration || a.first - b.first);
+  const used = new Set<number>();
+  const picked: typeof candidates = [];
+  for (const candidate of candidates) {
+    if (picked.length >= limit) break;
+    let overlaps = false;
+    for (let index = candidate.first; index <= candidate.last; index++) if (used.has(index)) overlaps = true;
+    if (overlaps) continue;
+    for (let index = candidate.first; index <= candidate.last; index++) used.add(index);
+    picked.push(candidate);
+  }
+  return picked;
+}
+
 export function answerEvidence(id: string, transcript: Transcript, question: string, limit: number) {
   const query = new Set(words(question).filter(term => !stopWords.has(term)));
-  const hits = query.size === 0 ? [] : transcript.cues
-    .map(cue => ({
-      cue,
-      score: [...new Set(words(cue.text))].filter(term => query.has(term)).length
-    }))
-    .filter(hit => hit.score > 0)
-    .sort((a, b) => b.score - a.score || a.cue.startMs - b.cue.startMs)
-    .slice(0, limit)
-    .map(({ cue }) => cite(id, cue));
-  return { videoId: id, language: transcript.language, source: transcript.source, matches: hits };
+  const matches = rankWindows(transcript.cues, query, limit)
+    .map(({ first, last }) => excerpt(id, transcript.cues, first, last));
+  return { videoId: id, language: transcript.language, source: transcript.source, matches };
+}
+
+export function parseTimestamp(value: number | string) {
+  if (typeof value === 'number') return value;
+  return value.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+export function verifyQuote(
+  id: string, transcript: Transcript, quote: string, at: number | undefined, toleranceSeconds: number
+) {
+  const { cues, language, source } = transcript;
+  const needle = words(quote);
+  if (needle.length === 0) throw new Error('INVALID_QUOTE: The quote contains no words to match.');
+  const tokens: { term: string; cue: number }[] = [];
+  cues.forEach((cue, index) => {
+    for (const term of words(cue.text)) tokens.push({ term, cue: index });
+  });
+
+  // Word-level comparison ignores case, punctuation and whitespace, and spans cue boundaries.
+  const found: { first: number; last: number }[] = [];
+  for (let start = 0; start + needle.length <= tokens.length && found.length < 5; start++) {
+    let index = 0;
+    while (index < needle.length && tokens[start + index]!.term === needle[index]) index++;
+    if (index === needle.length) {
+      found.push({ first: tokens[start]!.cue, last: tokens[start + needle.length - 1]!.cue });
+      start += needle.length - 1;
+    }
+  }
+  const matches = found.map(({ first, last }) => excerpt(id, cues, first, last));
+  const withinTolerance = (match: { startMs: number; durationMs: number }) => at === undefined ||
+    (at >= match.startMs / 1000 - toleranceSeconds && at <= (match.startMs + match.durationMs) / 1000 + toleranceSeconds);
+  const status: 'verified' | 'timestamp_mismatch' | 'not_found' =
+    matches.length === 0 ? 'not_found' : matches.some(withinTolerance) ? 'verified' : 'timestamp_mismatch';
+  const closest = status === 'not_found'
+    ? rankWindows(cues, new Set(needle.filter(term => !stopWords.has(term))), 3)
+      .map(({ first, last }) => excerpt(id, cues, first, last))
+    : [];
+  return {
+    videoId: id, language, source, status, verified: status === 'verified',
+    matches: at === undefined ? matches : [...matches.filter(withinTolerance), ...matches.filter(match => !withinTolerance(match))],
+    closest
+  };
 }

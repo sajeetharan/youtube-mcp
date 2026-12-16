@@ -4,9 +4,11 @@ A local MCP server for discovering YouTube videos, browsing channels and playlis
 
 ## Watch the demo
 
-[![YouTube MCP demo: asking a question about a long talk and getting timestamped citations](docs/media/youtube-mcp-demo-preview.gif)](docs/media/youtube-mcp-demo.mp4)
+[![YouTube MCP demo: asking a question about a long talk and getting timestamped citations](docs/media/youtube-mcp-demo-preview.gif)](https://github.com/user-attachments/assets/98fb3a25-be83-413f-bd47-07a8d1f6c3c4)
 
-In under two minutes, an engineer adds this server to VS Code. She then asks her assistant what a 48-minute talk says about cold starts, and the answer cites the moments in the video (12:10, 31:42) where it was said. The video and data in the demo are fictional. The preview above is silent; click it to open the full narrated [MP4](docs/media/youtube-mcp-demo.mp4) (1:46).
+https://github.com/user-attachments/assets/98fb3a25-be83-413f-bd47-07a8d1f6c3c4
+
+In under two minutes, an engineer adds this server to VS Code. She then asks her assistant what a 48-minute talk says about cold starts, and the answer cites the moments in the video (12:10, 31:42) where it was said. The video and data in the demo are fictional. The animated preview is silent; the embedded video above includes narration (1:46).
 
 ## Quick start
 

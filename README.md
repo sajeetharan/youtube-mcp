@@ -119,6 +119,3 @@ Place audio that you have permission to use in that folder as `<video-id>.wav` (
 ## Development
 
 Run `npm test` for the TypeScript build, a real stdio client smoke test, and provider and MCP contract tests using synthetic data. The tests do not require live YouTube access or a Whisper installation.
-
-The four caption and metadata tools are inspired by [jkawamoto/mcp-youtube-transcript](https://github.com/jkawamoto/mcp-youtube-transcript).
-The discovery tools are inspired by [ZubeidHendricks/youtube-mcp-server](https://github.com/ZubeidHendricks/youtube-mcp-server).

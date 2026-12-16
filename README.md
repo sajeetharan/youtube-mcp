@@ -10,6 +10,10 @@ In under two minutes, an engineer adds this server to VS Code. She then asks her
 
 ## Quick start
 
+**Install in:** [![VS Code](https://img.shields.io/badge/VS_Code-Install-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=youtube&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22github%3Asajeetharan%2Fyoutube-mcp%22%5D%7D) [![Cursor](https://img.shields.io/badge/Cursor-Install-000000?logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=youtube&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImdpdGh1YjpzYWplZXRoYXJhbi95b3V0dWJlLW1jcCJdfQ%3D%3D)
+
+The install links add the MCP server to the selected client; they do not install prerequisites. You need Node.js 22.18+ and Git on `PATH`, plus [`yt-dlp`](https://github.com/yt-dlp/yt-dlp#installation) on `PATH` (or set `YT_DLP_PATH`). The client runs the server from this GitHub repository through `npx`; review the source and approve the install in your client. No npm package publication is required.
+
 1. Install Node.js 22.18+ and a recent [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation). Put `yt-dlp` on `PATH` or set `YT_DLP_PATH` to its executable. Follow yt-dlp's YouTube setup for a supported JavaScript runtime if needed.
 2. Clone and build:
 

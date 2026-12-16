@@ -1,0 +1,31 @@
+{
+  "name": "@sajeetharan/youtube-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for YouTube: search, channels, playlists, transcripts, and timestamp-cited answers",
+  "license": "MIT",
+  "author": "Sajeetharan",
+  "repository": { "type": "git", "url": "git+https://github.com/sajeetharan/youtube-mcp.git" },
+  "homepage": "https://github.com/sajeetharan/youtube-mcp#readme",
+  "bugs": "https://github.com/sajeetharan/youtube-mcp/issues",
+  "keywords": ["mcp", "model-context-protocol", "mcp-server", "youtube", "transcript", "captions"],
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "bin": { "youtube-mcp": "dist/index.js" },
+  "files": ["dist/**/*.js", "README.md", "LICENSE"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test",
+    "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^6.0.0"
+  }
+}

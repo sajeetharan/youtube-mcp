@@ -11,25 +11,32 @@ In under two minutes, an engineer adds this server to VS Code. She then asks her
 ## Quick start
 
 1. Install Node.js 22.18+ and a recent [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation). Put `yt-dlp` on `PATH` or set `YT_DLP_PATH` to its executable. Follow yt-dlp's YouTube setup for a supported JavaScript runtime if needed.
-2. In VS Code, add this to `.vscode/mcp.json` (or your user MCP configuration) and start `youtube`:
+2. Clone and build:
+
+   ```powershell
+   git clone https://github.com/sajeetharan/youtube-mcp.git
+   cd youtube-mcp
+   npm ci
+   npm run build
+   ```
+
+3. In VS Code, open the folder and start `youtube` from the included [MCP configuration](.vscode/mcp.json). To use it from another workspace, add this entry with the absolute path to `dist/index.js`:
 
    ```json
    {
      "servers": {
        "youtube": {
          "type": "stdio",
-         "command": "npx",
-         "args": ["-y", "@sajeetharan/youtube-mcp"]
+         "command": "node",
+         "args": ["C:/path/to/youtube-mcp/dist/index.js"]
        }
      }
    }
    ```
 
-   For Claude Desktop, Cursor, or other clients using an `mcpServers` object, use the same `command` and `args`.
+   For Claude Desktop, Cursor, or other clients using an `mcpServers` object, use the same `command` and `args`. Launch the built file directly rather than `npm start`: npm banners written to stdout break the MCP stdio protocol.
 
-   To run from source instead, clone this repository, run `npm ci` and `npm run build`, then open the folder in VS Code and start `youtube` from the included [MCP configuration](.vscode/mcp.json). Other clients can use `command: "node"` with the absolute path to `dist/index.js`. Launch the built file directly rather than `npm start`: npm banners written to stdout break the MCP stdio protocol.
-
-3. Try: “What does this YouTube video say about [topic]? Cite timestamps.” You can also use the `ask_youtube_video` prompt in clients that support MCP prompts.
+4. Try: “What does this YouTube video say about [topic]? Cite timestamps.” You can also use the `ask_youtube_video` prompt in clients that support MCP prompts.
 
 ## Transcript and evidence tools
 
@@ -66,8 +73,8 @@ Use this configuration when you want discovery. The default workspace configurat
   "servers": {
     "youtube": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@sajeetharan/youtube-mcp"],
+      "command": "node",
+      "args": ["C:/path/to/youtube-mcp/dist/index.js"],
       "env": {
         "YOUTUBE_API_KEY": "${input:youtubeApiKey}"
       }
